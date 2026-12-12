@@ -26,6 +26,11 @@ deck/
 - A deck directory may also hold the deck it came from as `source.pptx`, beside
   `slides/`. Consumers read only `slides/`; the source rides along so the deck
   can be re-exported without the original upload.
+- A deck may also hold `desk.json`: the record of the conversion that created
+  it (source file name and SHA-256, the tools that made it, the timestamp, and
+  the per-page grades reported at import). Consumers ignore it. The pages are
+  the only source of truth, so a record that disagrees with the current pages
+  is stale, not an error.
 - Page order is the numeric order of the directory names, and each number must
   equal that page's `data-slide`.
 - There is no single-file form of a deck.

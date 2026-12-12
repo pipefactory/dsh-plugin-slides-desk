@@ -3,7 +3,7 @@ import Schema from '@deepseek-ai/schemastery'
 
 import { KeyedLock } from './locks.js'
 import { PythonRuntime } from './python.js'
-import { exportTool, importTool, type SlidesDeskRuntime } from './tools.js'
+import { exportTool, newFromTool, type SlidesDeskRuntime } from './tools.js'
 
 /** Plugin identity shown in the composed Cordis tree. */
 export const name = 'slides-desk'
@@ -26,6 +26,6 @@ export function apply(ctx: Context, config: Config) {
     python: new PythonRuntime(ctx.subprocess, config.python?.trim() || undefined),
     locks: new KeyedLock(),
   }
-  ctx.tools.register(importTool(runtime))
+  ctx.tools.register(newFromTool(runtime))
   ctx.tools.register(exportTool(runtime))
 }

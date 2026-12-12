@@ -10,7 +10,7 @@ with the patches below, are now the source of truth. Do not resync them from
 
 | Vendor path | Origin | Last upstream SHA-256 | Current SHA-256 |
 |---|---|---|---|
-| `slides_to_html/pptx_to_html.py` | retired `slides-to-html` skill | `0fdafea4be97003b5ff74381aa909af8a4f6c631d058278be6073b152d411d34` | `91c2b4e37d97e69ead74aac846ddacbd9845528de9e6c4262dc2831fd81d6e1b` |
+| `slides_to_html/pptx_to_html.py` | retired `slides-to-html` skill | `0fdafea4be97003b5ff74381aa909af8a4f6c631d058278be6073b152d411d34` | `9f21db93eb3062c4ecf5eb7452397b2ce028ba9538a245749bc7ec10348e99d8` |
 | `html_to_slides/html_to_pptx.py` | retired `html-to-slides` skill | `85c07bc702576185223cde03d063fdb99894430f9e4dcbcb62fade9e3b23deeb` | `c3d01d90efaa6634396f7bd4b900591653c6a733902c3f0839d5aee06f4d02cf` |
 
 The upstream hashes identify the last unpatched copies; the current hashes cover
@@ -29,6 +29,10 @@ code, and the repository's Apache-2.0 license covers these copies.
    caller does not have to parse the first page's inline style.
 3. The module docstring points at this package's `docs/html-contract.md` instead
    of the retired skill's `references/format-support.md`.
+4. The CLI's default desk directory is `<stem>.desk` (the input name without
+   `.pptx`, sanitized), matching the plugin's default. The `desk-YYYYMMDD-`
+   form and its `DESK_PREFIX` constant are gone, so a direct script run and a
+   tool call name the same deck the same way.
 
 `html_to_pptx.py`:
 

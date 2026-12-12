@@ -2,15 +2,32 @@ import path from 'node:path'
 
 import { SlidesDeskError } from './errors.js'
 
+/**
+ * Make a `.pptx` stem safe for a directory name.
+ *
+ * These are the rules the vendored converter applies to its own default, so the
+ * plugin and a direct script run name the same deck the same way.
+ */
+export function sanitizeStem(stem: string): string {
+  const safe = stem
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/^[-._]+|[-._]+$/g, '')
+  return safe === '' ? 'deck' : safe
+}
+
 /** The desk directory a default import creates: `<cwd>/<pptx stem>.desk`. */
 export function defaultDeskPath(cwd: string, pptxPath: string): string {
-  const stem = path.parse(pptxPath).name.trim() || 'deck'
+  const stem = sanitizeStem(path.parse(pptxPath).name)
   return path.join(cwd, `${stem}.desk`)
 }
 
-/** The deck a default export writes: `<desk>.pptx`. */
+/** The deck a default export writes: `<desk name>-rebuilt.pptx`, beside the desk. */
 export function defaultOutputPath(deskPath: string): string {
-  return `${deskPath}.pptx`
+  const directory = path.dirname(deskPath)
+  const name = path.basename(deskPath)
+  const base = name.replace(/\.desk$/i, '') || 'deck'
+  return path.join(directory, `${base}-rebuilt.pptx`)
 }
 
 /** Resolve a user-supplied path against the session working directory. */

@@ -15,11 +15,11 @@ export interface SlidesDeskRuntime {
   locks: KeyedLock
 }
 
-const IMPORT_DESCRIPTION = [
-  'Convert a .pptx deck into a slides desk: one self-contained HTML page per slide at',
-  'slides/slide-NNN/slide.html, plus a source.pptx copy of the input.',
-  'Returns per-page grades and conversion warnings. Edit those pages, then call',
-  'slidesdesk_export to rebuild an editable deck. The desk is refused when it already',
+const NEW_FROM_DESCRIPTION = [
+  'Create a new slides desk from a .pptx deck: one self-contained HTML page per slide at',
+  'slides/slide-NNN/slide.html, a source.pptx copy of the input, and a desk.json record of',
+  'the conversion. Returns per-page grades and conversion warnings. Edit those pages, then',
+  'call slidesdesk_export to rebuild an editable deck. The desk is refused when it already',
   'exists unless force is true. Requires Python 3.10+.',
 ].join(' ')
 
@@ -29,13 +29,14 @@ const EXPORT_DESCRIPTION = [
   'refused unless allowLossy is true, which writes a labelled fallback box instead.',
   'Hidden pages stay hidden. The desk\'s source.pptx is not read.',
   'An explicit output that already exists is refused unless force is true; the default',
-  'output (<desk>.pptx) is replaced. Requires Python 3.10+ with python-pptx.',
+  'output (<desk name>-rebuilt.pptx beside the desk) is replaced. Requires Python 3.10+',
+  'with python-pptx.',
 ].join(' ')
 
-export function importTool(runtime: SlidesDeskRuntime) {
+export function newFromTool(runtime: SlidesDeskRuntime) {
   return defineTool({
-    name: 'slidesdesk_import',
-    description: IMPORT_DESCRIPTION,
+    name: 'slidesdesk_new_from',
+    description: NEW_FROM_DESCRIPTION,
     parameters: {
       pptx: {
         type: 'string',
@@ -124,7 +125,7 @@ export function exportTool(runtime: SlidesDeskRuntime) {
       },
       output: {
         type: 'string',
-        description: 'Output .pptx path; defaults to <desk>.pptx beside the desk.',
+        description: 'Output .pptx path; defaults to <desk name>-rebuilt.pptx beside the desk.',
       },
       force: {
         type: 'boolean',
@@ -211,7 +212,10 @@ interface ImportRenderValue {
 
 function renderImport(value: ImportRenderValue): string {
   const noun = value.slides === 1 ? 'slide' : 'slides'
-  const lines = [`Imported ${value.slides} ${noun} into ${value.desk}`, `Canvas: ${value.width}x${value.height}px`]
+  const lines = [
+    `Created a desk of ${value.slides} ${noun} at ${value.desk}`,
+    `Canvas: ${value.width}x${value.height}px`,
+  ]
   const notable = value.pages.filter((page) => page.grade !== 'clean' || page.hidden)
   if (notable.length === 0) {
     lines.push('Every page is clean and visible.')

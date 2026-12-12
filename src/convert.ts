@@ -1,8 +1,16 @@
+import { createHash } from 'node:crypto'
 import type { Stats } from 'node:fs'
+import { createReadStream } from 'node:fs'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
+import {
+  DESK_FORMAT,
+  writeDeskRecord,
+  type DeskRecord,
+  type DeskRecordWarning,
+} from './desk-record.js'
 import { SlidesDeskError, tail, throwIfAborted } from './errors.js'
 import type { KeyedLock } from './locks.js'
 import {
@@ -89,6 +97,8 @@ interface RawImportSlide {
 }
 
 interface RawImportReport {
+  contract: string
+  generator: string
   slide_count: number
   width_px: number
   height_px: number
@@ -156,6 +166,9 @@ export async function importDesk(runtime: ConvertRuntime, input: ImportInput): P
       if (result.code !== 0) throw conversionFailure('import', result)
 
       const report = parseImportReport(await readReport(reportPath))
+      throwIfAborted(signal)
+      const record = await buildDeskRecord(pptxPath, deskPath, report)
+      await writeDeskRecord(deskPath, record)
       const pages = report.slides.map((slide): PageFact => ({
         slide: slide.index,
         file: slide.file,
@@ -330,6 +343,12 @@ function toWarning(warning: RawImportWarning): DeskWarning {
     : { kind: warning.kind, message: warning.detail, shape: warning.shape }
 }
 
+function toRecordWarning(warning: RawImportWarning): DeskRecordWarning {
+  return warning.shape === null
+    ? { kind: warning.kind, detail: warning.detail }
+    : { kind: warning.kind, detail: warning.detail, shape: warning.shape }
+}
+
 function parseImportReport(value: unknown): RawImportReport {
   const root = asRecord(value, 'report')
   const slides = asArray(root.slides, 'slides').map((entry, index): RawImportSlide => {
@@ -353,11 +372,58 @@ function parseImportReport(value: unknown): RawImportReport {
     }
   })
   return {
+    contract: asString(root.contract, 'contract'),
+    generator: asString(root.generator, 'generator'),
     slide_count: asInteger(root.slide_count, 'slide_count'),
     width_px: asNumber(root.width_px, 'width_px'),
     height_px: asNumber(root.height_px, 'height_px'),
     slides,
   }
+}
+
+/** The frozen conversion record written beside `source.pptx`. */
+async function buildDeskRecord(
+  pptxPath: string,
+  deskPath: string,
+  report: RawImportReport,
+): Promise<DeskRecord> {
+  const source = path.join(deskPath, 'source.pptx')
+  const sourceStat = await statOrNull(source)
+  if (sourceStat === null || !sourceStat.isFile()) {
+    throw new SlidesDeskError(
+      `The converter did not copy the source deck into the desk: ${source}`,
+      'SLIDESDESK_CONVERSION_FAILED',
+    )
+  }
+  return {
+    desk_format: DESK_FORMAT,
+    tool: 'slidesdesk_new_from',
+    imported_at: new Date().toISOString(),
+    source: {
+      file: path.basename(pptxPath),
+      bytes: sourceStat.size,
+      sha256: await sha256File(source),
+    },
+    report: {
+      converter: report.generator,
+      contract: report.contract,
+      canvas: { width: report.width_px, height: report.height_px },
+      slides: report.slide_count,
+      pages: report.slides.map((slide): DeskRecord['report']['pages'][number] => ({
+        slide: slide.index,
+        file: slide.file,
+        grade: slide.grade,
+        hidden: slide.hidden,
+        warnings: slide.warnings.map(toRecordWarning),
+      })),
+    },
+  }
+}
+
+async function sha256File(target: string): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(target)) hash.update(chunk)
+  return hash.digest('hex')
 }
 
 function parseGrades(stdout: string): { slides: number; pages: RawGradePage[] } {

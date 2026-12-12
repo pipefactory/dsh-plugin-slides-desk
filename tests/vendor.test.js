@@ -34,6 +34,9 @@ test('the Slides Desk patches stay in the vendored converters', () => {
   const importSource = readFileSync(importer, 'utf8')
   assert.match(importSource, /data-hidden="true"/)
   assert.match(importSource, /"height_px"/)
+  assert.match(importSource, /def desk_dir_name\(source: Path\) -> str:/)
+  assert.doesNotMatch(importSource, /desk-YYYYMMDD/)
+  assert.doesNotMatch(importSource, /DESK_PREFIX/)
 
   const exportSource = readFileSync(exporter, 'utf8')
   assert.match(exportSource, /--grades/)

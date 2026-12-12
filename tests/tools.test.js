@@ -2,15 +2,16 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { KeyedLock } from '../lib/locks.js'
-import { exportTool, importTool } from '../lib/tools.js'
+import { exportTool, newFromTool } from '../lib/tools.js'
 
 const runtime = { workingDirectory: {}, python: {}, locks: new KeyedLock() }
 const exec = { signal: AbortSignal.timeout(5_000), agent: undefined }
 
-test('slidesdesk_import exposes the documented contract', async () => {
-  const definition = importTool(runtime)
-  assert.equal(definition.name, 'slidesdesk_import')
-  assert.match(definition.description, /slides desk/)
+test('slidesdesk_new_from exposes the documented contract', async () => {
+  const definition = newFromTool(runtime)
+  assert.equal(definition.name, 'slidesdesk_new_from')
+  assert.match(definition.description, /new slides desk/)
+  assert.match(definition.description, /desk\.json/)
   assert.deepEqual(Object.keys(definition.parameters.properties).sort(), ['desk', 'force', 'pptx'])
   assert.deepEqual(definition.parameters.required, ['pptx'])
 
@@ -36,7 +37,7 @@ test('slidesdesk_import exposes the documented contract', async () => {
     .render({}, value)
     .map((block) => block.text)
     .join('\n')
-  assert.match(text, /Imported 2 slides into D:\/work\/deck\.desk/)
+  assert.match(text, /Created a desk of 2 slides at D:\/work\/deck\.desk/)
   assert.match(text, /slide 2 frozen hidden \(unsupported-graphic-frame\)/)
   assert.match(text, /1 warning/)
   assert.match(text, /slidesdesk_export/)
@@ -59,7 +60,7 @@ test('slidesdesk_export exposes the documented contract', async () => {
 
   const value = {
     desk: 'D:/work/deck.desk',
-    output: 'D:/work/deck.desk.pptx',
+    output: 'D:/work/deck-rebuilt.pptx',
     slides: 2,
     sources: [1, 3],
     lossy: [3],
@@ -70,7 +71,7 @@ test('slidesdesk_export exposes the documented contract', async () => {
     .render({}, value)
     .map((block) => block.text)
     .join('\n')
-  assert.match(text, /Exported 2 slides to D:\/work\/deck\.desk\.pptx/)
+  assert.match(text, /Exported 2 slides to D:\/work\/deck-rebuilt\.pptx/)
   assert.match(text, /Page order: 1, 3/)
   assert.match(text, /Hidden pages restored: 1/)
   assert.match(text, /Rebuilt as labelled fallbacks \(content lost\): 3/)

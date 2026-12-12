@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { copyFile, cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -59,6 +60,27 @@ test(
       /data-hidden="true"/,
     )
 
+    const recordPath = path.join(desk, 'desk.json')
+    const recordText = readFileSync(recordPath, 'utf8')
+    const record = JSON.parse(recordText)
+    assert.equal(record.desk_format, 1)
+    assert.equal(record.tool, 'slidesdesk_new_from')
+    assert.equal(record.source.file, 'roundtrip.pptx')
+    assert.equal(
+      record.source.sha256,
+      createHash('sha256').update(readFileSync(fixturePptx)).digest('hex'),
+    )
+    assert.equal(record.report.contract, '1')
+    assert.equal(record.report.canvas.width, imported.width)
+    assert.equal(record.report.canvas.height, imported.height)
+    assert.equal(record.report.slides, 4)
+    assert.deepEqual(
+      record.report.pages.map((page) => page.grade),
+      ['clean', 'clean', 'clean', 'frozen'],
+    )
+    assert.equal(record.report.pages[1].hidden, true)
+    assert.equal(record.report.pages[3].warnings[0].kind, 'unsupported-graphic-frame')
+
     const page1 = path.join(desk, 'slides', 'slide-001', 'slide.html')
     const page1Html = readFileSync(page1, 'utf8')
     assert.match(page1Html, /Original title/)
@@ -85,11 +107,12 @@ test(
       allowLossy: true,
       signal,
     })
-    assert.equal(exported.output, path.join(work, 'roundtrip.desk.pptx'))
+    assert.equal(exported.output, path.join(work, 'roundtrip-rebuilt.pptx'))
     assert.equal(exported.slides, 4)
     assert.deepEqual(exported.sources, [1, 2, 3, 4])
     assert.deepEqual(exported.lossy, [4])
     assert.deepEqual(exported.hidden, [2])
+    assert.equal(readFileSync(recordPath, 'utf8'), recordText)
 
     const inspected = inspectDeck(inspectScript, exported.output)
     assert.equal(inspected.length, 4)
@@ -117,6 +140,8 @@ test(
     assert.equal(gap.slides, 3)
     assert.deepEqual(gap.sources, [1, 3, 4])
     assert.equal(inspectDeck(inspectScript, gap.output).length, 3)
+    // The copied record still says four pages: a stale record never blocks export.
+    assert.equal(readFileSync(path.join(gapDesk, 'desk.json'), 'utf8'), recordText)
 
     await assert.rejects(
       importDesk(runtime, { cwd: work, pptx: 'roundtrip.pptx', signal }),
@@ -126,7 +151,7 @@ test(
       exportDesk(runtime, {
         cwd: work,
         desk: 'roundtrip.desk',
-        output: 'roundtrip.desk.pptx',
+        output: 'roundtrip-rebuilt.pptx',
         allowLossy: true,
         signal,
       }),
@@ -146,7 +171,7 @@ test(
     const forced = await exportDesk(runtime, {
       cwd: work,
       desk: 'roundtrip.desk',
-      output: 'roundtrip.desk.pptx',
+      output: 'roundtrip-rebuilt.pptx',
       force: true,
       allowLossy: true,
       signal,
@@ -160,6 +185,7 @@ test(
       signal,
     })
     assert.equal(reimported.slides, 4)
+    assert.equal(JSON.parse(readFileSync(recordPath, 'utf8')).report.slides, 4)
 
     await writeFile(path.join(work, 'legacy.ppt'), 'not a deck')
     await assert.rejects(

@@ -6,8 +6,9 @@ Design:
 - Off-canvas shapes stay visible: the slide canvas does not clip its children.
 - One page per file (`slides/slide-NNN/slide.html`), every page a complete
   self-contained document with identical page chrome.
-- One desk per deck: `desk-YYYYMMDD-<stem>/` holds the uploaded deck as
-  `source.pptx` plus `slides/slide-NNN/slide.html`, and nothing else.
+- One desk per deck: `<stem>.desk/` holds the uploaded deck as `source.pptx`
+  plus `slides/slide-NNN/slide.html`. The converter writes nothing else; the
+  Slides Desk plugin adds `desk.json` beside them.
 - No third-party Python dependencies (stdlib only).
 
 The converter intentionally targets the common OOXML subset described in
@@ -33,7 +34,6 @@ import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -54,8 +54,8 @@ CONTRACT_VERSION = "1"
 VERSION = "1.1"
 
 # A desk is the one directory a conversion leaves behind: the uploaded deck,
-# and the page tree. Nothing else belongs in it.
-DESK_PREFIX = "desk-"
+# and the page tree. Its default name is `<stem>.desk`; the Slides Desk plugin
+# adds `desk.json` beside them.
 SOURCE_NAME = "source.pptx"
 # argparse `const` for `--report` without a path: write the report to the
 # system temp directory instead of the desk.
@@ -2418,16 +2418,16 @@ def write_report(deck: Deck, path: Path, width_px: float, source: Path) -> None:
     os.replace(tmp_path, path)
 
 
-def desk_dir_name(source: Path, today: Optional[date] = None) -> str:
-    """The desk directory a deck converts into: `desk-YYYYMMDD-<stem>`.
+def desk_dir_name(source: Path) -> str:
+    """The default desk directory for a deck: `<stem>.desk`.
 
-    The date is the local conversion date; the stem is the input file name
-    without `.pptx`, made safe for a directory name.
+    The stem is the input file name without `.pptx`, made safe for a directory
+    name. The Slides Desk plugin derives the same name with the same rules.
     """
     stem = source.stem or source.name
     safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", stem)
     safe = re.sub(r"\s+", "-", safe).strip("-._") or "deck"
-    return "%s%s-%s" % (DESK_PREFIX, (today or date.today()).strftime("%Y%m%d"), safe)
+    return "%s.desk" % safe
 
 
 def _sha256(path: Path) -> str:
@@ -2538,10 +2538,10 @@ def convert(
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Convert a .pptx deck into a desk directory of self-contained per-slide HTML documents.",
-        epilog="The desk is desk-YYYYMMDD-<input>/: it holds the uploaded deck as source.pptx and one page per slide at slides/slide-NNN/slide.html - a fixed canvas on a dark stage, off-canvas shapes visible, all text selectable. Nothing else is written into it.",
+        epilog="The desk is <stem>.desk (the input file name without .pptx): it holds the uploaded deck as source.pptx and one page per slide at slides/slide-NNN/slide.html - a fixed canvas on a dark stage, off-canvas shapes visible, all text selectable. Nothing else is written into it.",
     )
     parser.add_argument("input", type=Path, help="input .pptx file")
-    parser.add_argument("-o", "--output", type=Path, help="desk directory to fill (default: ./desk-YYYYMMDD-<input name without .pptx>)")
+    parser.add_argument("-o", "--output", type=Path, help="desk directory to fill (default: ./<input name without .pptx>.desk)")
     parser.add_argument("--width", type=float, default=1280.0, help="CSS width of each slide canvas in px (default: 1280)")
     parser.add_argument("--background", default="#1f2428", help="CSS background of the stage (default: #1f2428)")
     parser.add_argument("--gap", type=float, default=48.0, help="CSS --gap kept in the page chrome (default: 48)")

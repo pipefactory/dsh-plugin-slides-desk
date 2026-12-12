@@ -17,6 +17,7 @@ export type SlidesDeskErrorCode =
   | 'SLIDESDESK_PYTHON_PPTX_MISSING'
   | 'SLIDESDESK_CONVERSION_FAILED'
   | 'SLIDESDESK_REPORT_INVALID'
+  | 'SLIDESDESK_DESK_RECORD_FAILED'
 
 /** One expected Slides Desk failure; the code is what callers route on. */
 export class SlidesDeskError extends HarnessError {

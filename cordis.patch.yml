@@ -1,6 +1,6 @@
 # /slides-desk — a slides desk for the Harness.
 #
-# `slidesdesk_import` turns a .pptx into a desk of ppt-like HTML pages;
+# `slidesdesk_new_from` turns a .pptx into a desk of ppt-like HTML pages;
 # `slidesdesk_export` rebuilds an editable .pptx from those pages. Both tools
 # run a vendored Python converter through the Host subprocess service, so a
 # Python 3.10+ interpreter (and python-pptx for export) must be available.
