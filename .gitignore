@@ -1,0 +1,15 @@
+# 本地凭据：GITHUB_TOKEN 只从这里读，绝不提交
+.env.local
+
+# 临时产物与日志
+.tmp/
+node_modules/
+*.log
+
+# Python 字节码（automation/ 的自检会生成）
+__pycache__/
+*.pyc
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
