@@ -1,0 +1,76 @@
+{
+  "name": "@pipefactory/dsh-plugin-slides-desk",
+  "version": "0.1.0",
+  "description": "Slides desk for DeepSeek Harness: convert a .pptx into editable ppt-like HTML pages and rebuild an editable .pptx from them. Import reports per-page fidelity; export refuses to silently drop charts unless allowed.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "vendor",
+    "locale",
+    "docs",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.0 <0.3.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "pnpm build && node --test",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.1.0",
+    "@deepseek-ai/dsh-error": ">=0.2.0 <0.3.0",
+    "@deepseek-ai/dsh-subprocess": ">=0.2.0 <0.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0 <0.3.0",
+    "@deepseek-ai/dsh-working-directory": ">=0.2.0 <0.3.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "^4.1.0",
+    "@deepseek-ai/dsh-error": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-subprocess": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-working-directory": "0.2.2-rc.5",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.7.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pipefactory/dsh-plugin-slides-desk.git"
+  },
+  "homepage": "https://github.com/pipefactory/dsh-plugin-slides-desk#readme",
+  "bugs": {
+    "url": "https://github.com/pipefactory/dsh-plugin-slides-desk/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "slides",
+    "pptx",
+    "html"
+  ],
+  "author": "pipefactory (https://github.com/pipefactory)",
+  "license": "Apache-2.0"
+}

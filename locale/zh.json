@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "幻灯片工作台",
+    "description": "把 .pptx 拆成可编辑的 ppt-like HTML 页面，再把这些页面重建为可编辑的 .pptx。导入会逐页报告保真等级并保留隐藏页；导出默认拒绝静默丢弃图表，除非你允许用占位框替代。需要 Python 3.10+，导出还需要 python-pptx。"
+  }
+}

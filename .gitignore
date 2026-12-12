@@ -6,6 +6,10 @@
 node_modules/
 *.log
 
+# TypeScript 构建产物
+lib/
+*.tsbuildinfo
+
 # Python 字节码（automation/ 的自检会生成）
 __pycache__/
 *.pyc

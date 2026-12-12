@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Slides desk",
+    "description": "Convert a .pptx into editable ppt-like HTML pages, then rebuild an editable .pptx from them. Import reports per-page fidelity and keeps hidden pages hidden; export refuses to silently drop charts unless you allow a fallback. Requires Python 3.10+ and, for export, python-pptx."
+  }
+}
