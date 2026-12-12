@@ -44,6 +44,9 @@ TRANSIENT = (
     "early EOF",
     "RPC failed",
     "Operation timed out",
+    "server closed abruptly",
+    "missing close_notify",
+    "Failed to connect",
 )
 
 
