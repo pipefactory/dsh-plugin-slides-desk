@@ -1,17 +1,21 @@
 # Vendored converters
 
-Slides Desk ships copies of two Python converters instead of invoking the
-user's `~/.dsh/skills` checkout, so an installed plugin is self-contained.
+Slides Desk ships the two Python converters in this directory and runs them from
+there, so an installed plugin needs no separate skill checkout. The upstream
+skills (`slides-to-html` and `html-to-slides`) have been retired: these copies,
+with the patches below, are now the source of truth. Do not resync them from
+`~/.dsh/skills`.
 
-## Sources
+## Provenance
 
-| Vendor path | Upstream | Upstream SHA-256 |
-|---|---|---|
-| `slides_to_html/pptx_to_html.py` | `~/.dsh/skills/slides-to-html/scripts/pptx_to_html.py` | `0fdafea4be97003b5ff74381aa909af8a4f6c631d058278be6073b152d411d34` |
-| `html_to_slides/html_to_pptx.py` | `~/.dsh/skills/html-to-slides/scripts/html_to_pptx.py` | `85c07bc702576185223cde03d063fdb99894430f9e4dcbcb62fade9e3b23deeb` |
+| Vendor path | Origin | Last upstream SHA-256 | Current SHA-256 |
+|---|---|---|---|
+| `slides_to_html/pptx_to_html.py` | retired `slides-to-html` skill | `0fdafea4be97003b5ff74381aa909af8a4f6c631d058278be6073b152d411d34` | `91c2b4e37d97e69ead74aac846ddacbd9845528de9e6c4262dc2831fd81d6e1b` |
+| `html_to_slides/html_to_pptx.py` | retired `html-to-slides` skill | `85c07bc702576185223cde03d063fdb99894430f9e4dcbcb62fade9e3b23deeb` | `c3d01d90efaa6634396f7bd4b900591653c6a733902c3f0839d5aee06f4d02cf` |
 
-Both upstreams are part of this maintainer's local skill bundle and carry no
-third-party code. The repository's Apache-2.0 license covers the copies.
+The upstream hashes identify the last unpatched copies; the current hashes cover
+the files actually shipped in the package. The originals carry no third-party
+code, and the repository's Apache-2.0 license covers these copies.
 
 ## Local patches
 
@@ -23,6 +27,8 @@ third-party code. The repository's Apache-2.0 license covers the copies.
    the flag on rebuild.
 2. `write_report()` adds `height_px`, the canvas height in CSS pixels, so the
    caller does not have to parse the first page's inline style.
+3. The module docstring points at this package's `docs/html-contract.md` instead
+   of the retired skill's `references/format-support.md`.
 
 `html_to_pptx.py`:
 
@@ -35,20 +41,21 @@ third-party code. The repository's Apache-2.0 license covers the copies.
    compressed in order; the report keeps the original number as `source_slide`.
 3. The build branch restores `data-hidden="true"` as `p:sld@show="0"`, and its
    report actions carry `grade`, `kinds`, `hidden`, and `source_slide`.
+4. The module docstring and the "not a deck directory" errors point at this
+   package's `docs/html-contract.md` instead of the retired skill's
+   `references/html-contract.md`.
 
 The merge (`--base`) path is otherwise untouched. The HTML contract version
 stays `1`: the added attribute is additive and older consumers ignore it.
 
-## Resyncing from the skills
+## Maintaining the copies
 
-When the upstream skill scripts change, copy them over the vendor files, then
-reapply the patches above and update this table:
+There is no upstream to copy from any more: edit the files here directly. After
+changing a patch, update its current SHA-256 in the table above and run
+`pnpm test`. The E2E fixture asserts hidden-page restoration and per-page grades;
+`tests/vendor.test.js` asserts the converters stay self-contained, keep their
+Slides Desk patches, and reference only documentation that the package ships.
 
 ```powershell
-Copy-Item $HOME/.dsh/skills/slides-to-html/scripts/pptx_to_html.py vendor/slides_to_html/
-Copy-Item $HOME/.dsh/skills/html-to-slides/scripts/html_to_pptx.py vendor/html_to_slides/
 Get-FileHash vendor/slides_to_html/pptx_to_html.py,vendor/html_to_slides/html_to_pptx.py -Algorithm SHA256
 ```
-
-Run `pnpm test` after resyncing; the E2E fixture asserts hidden-page restoration
-and per-page grades.

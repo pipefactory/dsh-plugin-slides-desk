@@ -14,8 +14,8 @@ complete document per page. The markup contract (version 1) is:
 * basic ``<table>`` shapes;
 * ``data-contract`` on ``<html>`` naming the contract version.
 
-The contract is self-contained: see ``references/html-contract.md``. Nothing
-here depends on which tool produced the HTML.
+The contract is self-contained: see ``docs/html-contract.md``. Nothing here
+depends on which tool produced the HTML.
 """
 
 from __future__ import annotations
@@ -1994,7 +1994,7 @@ def read_deck_dir(path: Path, report: "Report") -> DeckInput:
         raise ConversionError(
             f"input is not a deck directory: {path}\n"
             "a deck is <dir>/slides/slide-NNN/slide.html, one page per file; "
-            "see references/html-contract.md"
+            "see docs/html-contract.md"
         )
     slides_dir = path / "slides"
     if not slides_dir.is_dir():
@@ -2147,7 +2147,7 @@ def convert_file(
         raise ConversionError(
             f"input is not a deck directory: {input_path}\n"
             "a deck is <dir>/slides/slide-NNN/slide.html, one page per file; "
-            "see references/html-contract.md"
+            "see docs/html-contract.md"
         )
     if output_path.exists() and not force:
         raise ConversionError(f"output exists: {output_path} (pass --force to replace it)")

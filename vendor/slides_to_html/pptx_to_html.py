@@ -11,8 +11,8 @@ Design:
 - No third-party Python dependencies (stdlib only).
 
 The converter intentionally targets the common OOXML subset described in
-references/format-support.md. Unsupported constructs get a visible fallback
-and a warning instead of being silently dropped.
+``docs/html-contract.md``. Unsupported constructs get a visible fallback and a
+warning instead of being silently dropped.
 """
 
 from __future__ import annotations

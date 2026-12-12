@@ -64,7 +64,7 @@ Every `slide.html` is a complete document:
 | `data-slide` | 1-based page number; must equal the number in the page directory name. Slots are **absolute**: a hidden page that is still included keeps its number, so numbers stay contiguous only when nothing is skipped. Slides Desk builds a gapped desk in numeric order (a deleted page compresses); the original number is reported as `source_slide`. |
 | `style` | required inline: `width`, `height` in px (the canvas size), and `background` as a solid color or a two-stop `linear-gradient` |
 | `data-warnings` | space-separated warning kinds present on this page (§6); omitted when the page is clean |
-| `data-hidden` | additive Slides Desk attribute: `"true"` marks a page that was hidden in its source deck. A consumer that does not know it ignores it; `html-to-slides` restores it as `p:sld@show="0"`. |
+| `data-hidden` | additive Slides Desk attribute: `"true"` marks a page that was hidden in its source deck. A consumer that does not know it ignores it; the exporter restores it as `p:sld@show="0"`. |
 
 The white canvas does **not** clip children: off-canvas shapes stay visible and
 keep their coordinates.
