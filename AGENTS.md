@@ -4,18 +4,19 @@
 
 ## 1. git 通道
 
-本机没有 ssh key，`git@github.com:` 这条路由不通；remote 仍写成 SSH 形式，靠下面这层重写走 HTTPS + token：
+本机没有 ssh key，`git@github.com:` 这条路由不通。`origin` 仍写成 SSH 形式，本仓库的 `.git/config` 里靠 `url.https://github.com/.insteadOf=git@github.com:` 重写到 HTTPS；这条本地配置不跟仓库走，换机器 clone 后先跑一次脚本或改回 HTTPS URL。
+
+推送凭据是 Windows 凭据管理器里已存的 github 账号（gcm），`git push origin main` 直接可用。`.env.local` 里的 PAT **只读**（Contents: read），服务 GitHub API；只有把它升级成 contents:write 之后，`--token` 才推得动。
 
 ```
-python automation/git-https.py --apply <git 参数>      # 默认 dry-run，只打印
-python automation/git-https.py --apply push origin main
+python automation/git-https.py --apply push origin main       # 默认 dry-run，只打印
+python automation/git-https.py --apply --retries 5 fetch --prune
 ```
 
-脚本注入 `url.https://github.com/.insteadOf=git@github.com:`、`http.version=HTTP/1.1`，以及从 `GITHUB_TOKEN`（环境变量或 `.env.local`）取值的 credential helper；token 不进 remote URL，也不进命令行。
+脚本注入上面那条 HTTPS 重写与 `http.version=HTTP/1.1`，并对本机反复出现的连接失败（`Connection was reset`、`Could not connect to server`）自动重试；`--token` 才切换到 PAT 凭据。判据：输出里出现 `main -> main` 或 `Everything up-to-date`。
 
-- 推送偶发 `Recv failure: Connection was reset`，原样重试；换成别的通道或手工拼 `-c` 参数都不算解决。
+- 网络在这里会间歇性断，失败先重试，别换通道，也别手工拼 `-c` 参数。
 - token 只活在 `.env.local`（已 gitignore）。它一旦出现在被跟踪文件、提交信息、issue/PR 正文或日志里，就按泄露处理：先吊销，再清理。
-- 权限判据：`python automation/git-https.py --apply push --dry-run origin main` 返回 `Everything up-to-date` 即写权限正常。
 
 ## 2. 提交
 
