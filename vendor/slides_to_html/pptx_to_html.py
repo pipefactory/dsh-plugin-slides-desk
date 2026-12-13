@@ -3,7 +3,8 @@
 
 Design:
 - Real selectable text (HTML), vector shapes (inline SVG).
-- Off-canvas shapes stay visible: the slide canvas does not clip its children.
+- Off-canvas shapes stay visible by default: the slide canvas does not clip its
+  children; a CSS-only page switch can clip it for inspection.
 - One page per file (`slides/slide-NNN/slide.html`), every page a complete
   self-contained document with identical page chrome.
 - One desk per deck: `<stem>.desk/` holds the uploaded deck as `source.pptx`
@@ -451,6 +452,7 @@ class Slide:
     warnings: list[str] = field(default_factory=list)
     records: list[Warning] = field(default_factory=list)
     hidden: bool = False
+    notes: list[str] = field(default_factory=list)
 
     @property
     def grade(self) -> str:
@@ -1832,6 +1834,54 @@ def all_sp_shapes(sp_tree: ET.Element) -> list[ET.Element]:
     return [child for child in list(sp_tree) if lname(child.tag) == "sp"]
 
 
+def plain_notes_paragraph(paragraph: ET.Element) -> str:
+    """Flatten one notes paragraph to text; a:br stays a soft line break."""
+    chunks: list[str] = []
+
+    def walk(node: ET.Element) -> None:
+        for child in node:
+            if child.tag == qn("a", "t"):
+                chunks.append(child.text or "")
+            elif child.tag == qn("a", "br"):
+                chunks.append("\n")
+            else:
+                walk(child)
+
+    walk(paragraph)
+    return "".join(chunks)
+
+
+def parse_notes(pkg: Package, slide_path: str) -> list[str]:
+    """Speaker notes as plain paragraphs, in page order.
+
+    Only the notes slide's body placeholder is read. Slide numbers, headers,
+    footers, pictures and tables on the notes page are not note text. A deck
+    with no notes, or with an empty body, yields no paragraphs.
+    """
+    notes_path = pkg.related(slide_path, "/notesSlide")
+    if notes_path is None:
+        return []
+    notes_root = pkg.xml(notes_path)
+    sp_tree = notes_root.find(qn("p", "cSld") + "/" + qn("p", "spTree"))
+    if sp_tree is None:
+        return []
+    paragraphs: list[str] = []
+    for sp in sp_tree.findall(qn("p", "sp")):
+        placeholder = sp.find(
+            qn("p", "nvSpPr") + "/" + qn("p", "nvPr") + "/" + qn("p", "ph")
+        )
+        if placeholder is None or placeholder.get("type") != "body":
+            continue
+        tx_body = sp.find(qn("p", "txBody"))
+        if tx_body is None:
+            continue
+        for paragraph in tx_body.findall(qn("a", "p")):
+            paragraphs.append(plain_notes_paragraph(paragraph))
+    if not any(text.strip() for text in paragraphs):
+        return []
+    return paragraphs
+
+
 def build_slide(
     pkg: Package,
     slide_path: str,
@@ -1899,6 +1949,7 @@ def build_slide(
         shapes=shapes,
         warnings=warnings,
         records=records,
+        notes=parse_notes(pkg, slide_path),
     )
 
 
@@ -2298,11 +2349,54 @@ main.deck{display:flex;flex-direction:column;align-items:center;gap:var(--gap);p
 section.slide{position:relative;flex:none;overflow:visible}
 section.slide .shape{position:absolute}
 section.slide svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
+#canvas-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+label.slide-view{position:fixed;top:2px;right:8px;z-index:9;display:flex;align-items:center;padding:1px 8px 1px 4px;border-radius:10px;background:#ffffffdd;color:#111;font:11px/18px "Microsoft YaHei","PingFang SC",Arial,sans-serif;cursor:pointer;user-select:none;-webkit-user-select:none}
+label.slide-view .slide-view-track{position:relative;display:inline-block;width:20px;height:11px;margin-right:5px;border-radius:6px;background:#c8ccd2;transition:background .1s}
+label.slide-view .slide-view-track::after{content:"";position:absolute;top:1.5px;left:1.5px;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 1px #0004;transition:left .1s}
+#canvas-only:checked ~ label.slide-view{background:#e8f0fe;color:#111}
+#canvas-only:checked ~ label.slide-view .slide-view-track{background:#0b5cd5}
+#canvas-only:checked ~ label.slide-view .slide-view-track::after{left:10.5px}
+#canvas-only:focus-visible ~ label.slide-view{outline:2px solid #0b5cd5;outline-offset:2px}
+#canvas-only:checked ~ main.deck section.slide{overflow:hidden}
+aside.slide-notes{flex:none;padding:12px 18px 14px;border-radius:6px;background:#ffffff;color:#1f2328;font:14px/1.55 "Microsoft YaHei","PingFang SC",Arial,sans-serif;text-align:left;box-shadow:0 1px 4px #0003}
+aside.slide-notes .slide-notes-label{margin:0 0 6px;font:600 12px/18px "Microsoft YaHei","PingFang SC",Arial,sans-serif;color:#6b7280;letter-spacing:.08em}
+aside.slide-notes p{margin:0}
+aside.slide-notes p+p{margin-top:.45em}
+#canvas-only:checked ~ main.deck aside.slide-notes{display:none}
+@media print{label.slide-view,aside.slide-notes{display:none}}
 """
+
+# The page chrome's view switch: a script-free checkbox whose :checked state
+# clips the slide canvas. It sits before <main class="deck"> so the sibling
+# combinator can reach the section. Export never reads it (it is outside
+# <section class="slide">), and every page carries it byte for byte.
+VIEW_SWITCH_HTML = (
+    '<input type="checkbox" id="canvas-only"/>\n'
+    '<label for="canvas-only" class="slide-view" '
+    'title="只显示画布内的内容，隐藏画布外的形状">'
+    '<span class="slide-view-track"></span>只看画布内容</label>\n'
+)
 
 
 def page_dir(index: int) -> str:
     return f"slide-{index:03d}"
+
+
+def render_notes(slide: Slide, width_px: float) -> str:
+    """The optional notes block under a page; empty when the deck has no notes."""
+    if not slide.notes:
+        return ""
+    paragraphs = "\n".join(
+        "<p>%s</p>"
+        % "<br/>".join(html_mod.escape(segment, quote=False) for segment in text.split("\n"))
+        for text in slide.notes
+    )
+    return (
+        '<aside class="slide-notes" data-notes style="width:%spx">\n'
+        '<div class="slide-notes-label">备注</div>\n'
+        "%s\n</aside>"
+        % (fmt(width_px), paragraphs)
+    )
 
 
 def page_head(deck: Deck, stage: str, gap: float, page_padding: float) -> str:
@@ -2323,10 +2417,13 @@ def build_page(deck: Deck, slide: Slide, width_px: float, scale: float, head: st
         safe = "\n".join(w.replace("--", "- -") for w in slide.warnings)
         warnings_comment = "<!-- slide-contract warnings:\n%s\n-->\n" % safe
     body = render_slide(slide, width_px, scale)
-    return '%s<body>\n%s<main class="deck">\n%s\n</main></body></html>\n' % (
+    notes = render_notes(slide, width_px)
+    inner = body if notes == "" else body + "\n" + notes
+    return '%s<body>\n%s%s<main class="deck">\n%s\n</main></body></html>\n' % (
         head,
         warnings_comment,
-        body,
+        VIEW_SWITCH_HTML,
+        inner,
     )
 
 

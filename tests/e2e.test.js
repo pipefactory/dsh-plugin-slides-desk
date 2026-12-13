@@ -60,6 +60,21 @@ test(
       /data-hidden="true"/,
     )
 
+    const pageHtmlOf = (index) =>
+      readFileSync(
+        path.join(desk, 'slides', `slide-${String(index).padStart(3, '0')}`, 'slide.html'),
+        'utf8',
+      )
+    assert.match(pageHtmlOf(1), /<aside class="slide-notes" data-notes style="width:1280px">/)
+    assert.match(pageHtmlOf(1), /<div class="slide-notes-label">备注<\/div>/)
+    assert.match(
+      pageHtmlOf(1),
+      /<p>第一条备注：这一页的文案可以改。<\/p>\s*<p><\/p>\s*<p>第二条备注：软换行前<br\/>软换行后<\/p>/,
+    )
+    assert.match(pageHtmlOf(2), /隐藏页的备注也要保留。/)
+    assert.doesNotMatch(pageHtmlOf(3), /<aside class="slide-notes"/)
+    assert.match(pageHtmlOf(4), /图表页的备注在 allowLossy 重建后仍然写回。/)
+
     const recordPath = path.join(desk, 'desk.json')
     const recordText = readFileSync(recordPath, 'utf8')
     const record = JSON.parse(recordText)
@@ -84,7 +99,34 @@ test(
     const page1 = path.join(desk, 'slides', 'slide-001', 'slide.html')
     const page1Html = readFileSync(page1, 'utf8')
     assert.match(page1Html, /Original title/)
-    writeFileSync(page1, page1Html.replace('Original title', 'Edited title'))
+    assert.match(page1Html, /<input type="checkbox" id="canvas-only"\/>/)
+    assert.match(page1Html, /<label for="canvas-only"[^>]*>[\s\S]*只看画布内容<\/label>/)
+    assert.doesNotMatch(page1Html, /id="canvas-only"[^>]*\bchecked\b/)
+    assert.doesNotMatch(page1Html, /<script/i)
+    assert.match(page1Html, /#canvas-only:checked ~ main\.deck section\.slide\{overflow:hidden\}/)
+    assert.match(
+      page1Html,
+      /#canvas-only:checked ~ main\.deck aside\.slide-notes\{display:none\}/,
+    )
+
+    const pageHtml = [1, 2, 3, 4].map((index) =>
+      readFileSync(
+        path.join(desk, 'slides', `slide-${String(index).padStart(3, '0')}`, 'slide.html'),
+        'utf8',
+      ),
+    )
+    const chromeOf = (html) => html.match(/<style>([\s\S]*?)<\/style>/)[1]
+    assert.equal(new Set(pageHtml.map(chromeOf)).size, 1, 'every page carries the same chrome')
+    const switchOf = (html) =>
+      html.match(/<input type="checkbox" id="canvas-only"\/>[\s\S]*?<\/label>/)[0]
+    assert.equal(new Set(pageHtml.map(switchOf)).size, 1, 'every page carries the same view switch')
+    writeFileSync(
+      page1,
+      page1Html
+        .replace('Original title', 'Edited title')
+        .replace('这一页的文案可以改。', '这一页的文案已经改过。')
+        .replace('软换行前', '软换行前（编辑后）'),
+    )
 
     await assert.rejects(
       exportDesk(runtime, {
@@ -112,12 +154,24 @@ test(
     assert.deepEqual(exported.sources, [1, 2, 3, 4])
     assert.deepEqual(exported.lossy, [4])
     assert.deepEqual(exported.hidden, [2])
+    assert.ok(
+      exported.warnings.every((warning) => warning.kind !== 'chrome-mismatch'),
+      'export reports no chrome mismatch',
+    )
     assert.equal(readFileSync(recordPath, 'utf8'), recordText)
 
     const inspected = inspectDeck(inspectScript, exported.output)
     assert.equal(inspected.length, 4)
     assert.ok(inspected[0].texts.includes('Edited title'))
     assert.equal(inspected[1].show, '0')
+    assert.deepEqual(inspected[0].notes, [
+      '第一条备注：这一页的文案已经改过。',
+      '',
+      '第二条备注：软换行前（编辑后）\n软换行后',
+    ])
+    assert.deepEqual(inspected[1].notes, ['隐藏页的备注也要保留。'])
+    assert.equal(inspected[2].notes, null)
+    assert.deepEqual(inspected[3].notes, ['图表页的备注在 allowLossy 重建后仍然写回。'])
 
     const defaultOverwrite = await exportDesk(runtime, {
       cwd: work,
@@ -139,7 +193,9 @@ test(
     })
     assert.equal(gap.slides, 3)
     assert.deepEqual(gap.sources, [1, 3, 4])
-    assert.equal(inspectDeck(inspectScript, gap.output).length, 3)
+    const gapInspected = inspectDeck(inspectScript, gap.output)
+    assert.equal(gapInspected.length, 3)
+    assert.equal(gapInspected[1].notes, null)
     // The copied record still says four pages: a stale record never blocks export.
     assert.equal(readFileSync(path.join(gapDesk, 'desk.json'), 'utf8'), recordText)
 

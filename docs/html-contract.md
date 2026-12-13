@@ -54,12 +54,30 @@ Every `slide.html` is a complete document:
   consumer that does not implement the declared version **warns**; a missing
   attribute warns as well and means version 1.
 - `<style>` is page **chrome** only — the dark stage behind the slide, the page
-  padding. It never styles `.shape` or `.text` (§5).
+  padding, the notes panel and its label. It never styles `.shape` or `.text`
+  (§5).
 - No JavaScript, no external request, no external font.
+- The chrome also carries the page's **view switch**: one visually hidden
+  checkbox and its label, before `<main class="deck">`. It is chrome, not
+  content: consumers ignore everything outside `<section class="slide">`
+  except the optional notes block below, and the switch never changes what an
+  export reads.
 - Exactly one `<main class="deck">` and one `<section class="slide">` per page
-  document.
+  document. `<main>` may also hold the optional notes block.
+- A page whose source deck had speaker notes may carry one **notes block**:
+  `<aside class="slide-notes" data-notes style="width:…">` immediately after the
+  section inside `<main class="deck">`. It holds one
+  `<div class="slide-notes-label">` and one `<p>` per notes paragraph; `<br/>` is
+  a line break inside one paragraph. It is plain text: a consumer that reads it
+  flattens inline markup. It is not canvas content and is never graded. A
+  consumer that does not implement it ignores it, so the notes are absent from
+  its output; a page without the block has no notes. At most one block is
+  meaningful; a consumer uses the first and ignores the rest. The producer's
+  chrome hides the panel behind the view switch and in print; that choice is
+  chrome, not markup, and consumers never read it.
 - Every page carries the **same** chrome, `data-contract`, and canvas size,
-  byte for byte (§7).
+  byte for byte (§7). The notes block is content, not chrome: it appears only
+  on pages that have notes.
 
 ## 2 · Slide
 
@@ -71,12 +89,14 @@ Every `slide.html` is a complete document:
 | `data-warnings` | space-separated warning kinds present on this page (§6); omitted when the page is clean |
 | `data-hidden` | additive Slides Desk attribute: `"true"` marks a page that was hidden in its source deck. A consumer that does not know it ignores it; the exporter restores it as `p:sld@show="0"`. |
 
-The white canvas does **not** clip children: off-canvas shapes stay visible and
-keep their coordinates.
+The white canvas does **not** clip children by default: off-canvas shapes stay
+visible and keep their coordinates. The chrome's view switch may clip the canvas
+while a page is being viewed; the markup never records that choice.
 
-`data-hidden` is the only Slides Desk extension to this contract. It is
+`data-hidden` is the only Slides Desk extension to a slide's attributes. It is
 additive (§8), so the contract version stays `1`; a page without it is an
-ordinary visible page.
+ordinary visible page. The chrome's view switch is the other additive
+extension; it lives outside the slide and is never part of what an export reads.
 
 ## 3 · Shape
 
@@ -167,7 +187,8 @@ error: page directories may hold backups or previews.
 ## 8 · Versioning
 
 The version is an integer that changes only for **breaking** markup or
-attribute semantics. Additive attributes and new warning kinds that older
-consumers can ignore do not bump it. Producers stamp `data-contract`; consumers
-validate it and warn on mismatch. Compatibility is expressed by this number,
-never by naming another tool.
+attribute semantics. Additive attributes, new warning kinds, additive chrome
+such as the view switch, and the optional notes block that older consumers can
+ignore do not bump it. Producers stamp `data-contract`; consumers validate it
+and warn on mismatch. Compatibility is expressed by this number, never by
+naming another tool.

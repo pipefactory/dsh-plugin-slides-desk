@@ -453,6 +453,34 @@ class DomParser(HTMLParser):
             self.stack[-1].parts.append(data)
 
 
+def page_notes(root: Node) -> list[str]:
+    """The page's optional notes block as plain paragraphs; the first aside wins."""
+    asides = root.find_all("aside", "slide-notes")
+    if not asides:
+        return []
+    paragraphs = [text_with_line_breaks(paragraph) for paragraph in asides[0].find_all("p")]
+    if not any(text.strip() for text in paragraphs):
+        return []
+    return paragraphs
+
+
+def text_with_line_breaks(node: Node) -> str:
+    """Flatten a subtree to text, keeping each <br> as a soft line break."""
+    chunks: list[str] = []
+
+    def walk(current: Node) -> None:
+        for part in current.parts:
+            if isinstance(part, str):
+                chunks.append(part)
+            elif part.tag == "br":
+                chunks.append("\n")
+            else:
+                walk(part)
+
+    walk(node)
+    return "".join(chunks)
+
+
 def parse_dom(text: str) -> Node:
     parser = DomParser()
     parser.feed(text)
@@ -1656,6 +1684,22 @@ def apply_background(slide, section: Node, ctx: Ctx, index: int) -> None:
     fill.fore_color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 
 
+def write_notes(slide, paragraphs: list[str]) -> None:
+    """Write the page's notes paragraphs into the rebuilt notes slide.
+
+    A page without notes is left alone, so no notes part is created for it.
+    A line feed inside a paragraph becomes a soft break, matching ``<br>``.
+    """
+    if not paragraphs:
+        return
+    frame = slide.notes_slide.notes_text_frame
+    first = True
+    for text in paragraphs:
+        paragraph = frame.paragraphs[0] if first else frame.add_paragraph()
+        paragraph.text = text.replace("\n", "\v")
+        first = False
+
+
 def verify_output(path: Path, slide_count: int, expected_text: list[str]) -> None:
     presentation = Presentation(str(path))
     if len(presentation.slides) != slide_count:
@@ -1986,6 +2030,7 @@ class DeckInput:
     files: dict[int, Path]
     title: str
     language: str
+    notes: dict[int, list[str]]
 
 
 def read_deck_dir(path: Path, report: "Report") -> DeckInput:
@@ -2019,6 +2064,7 @@ def read_deck_dir(path: Path, report: "Report") -> DeckInput:
 
     sections: list[Node] = []
     files: dict[int, Path] = {}
+    notes_by_slot: dict[int, list[str]] = {}
     contracts: set[str] = set()
     chrome: Optional[str] = None
     chrome_file: Optional[Path] = None
@@ -2081,11 +2127,19 @@ def read_deck_dir(path: Path, report: "Report") -> DeckInput:
                 language = html_node.attrs.get("lang")
         sections.append(section)
         files[slot] = page_file
+        notes_by_slot[slot] = page_notes(root)
     if len(contracts) > 1:
         raise ConversionError(
             f"{path}: pages declare different data-contract values: {sorted(contracts)}"
         )
-    return DeckInput(root=path, sections=sections, files=files, title=title, language=language)
+    return DeckInput(
+        root=path,
+        sections=sections,
+        files=files,
+        title=title,
+        language=language,
+        notes=notes_by_slot,
+    )
 
 
 def deck_canvas(deck: DeckInput) -> tuple[float, float]:
@@ -2220,6 +2274,7 @@ def convert_file(
         # along as source_slide for the caller's mapping.
         converted = 0
         for index, section in enumerate(sections, start=1):
+            slot = section_slot(section)
             slide = presentation.slides.add_slide(presentation.slide_layouts[6])
             grade, kinds = slide_grade(section)
             hidden = section_hidden(section)
@@ -2229,10 +2284,11 @@ def convert_file(
             for node in section.children:
                 if node.tag == "div" and "shape" in node.classes():
                     converted += convert_shape(slide, node, ctx)
+            write_notes(slide, deck.notes.get(slot, []))
             actions.append(
                 {
                     "slide": index,
-                    "source_slide": section_slot(section),
+                    "source_slide": slot,
                     "action": "created",
                     "grade": grade,
                     "kinds": kinds,

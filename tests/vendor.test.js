@@ -37,9 +37,22 @@ test('the Slides Desk patches stay in the vendored converters', () => {
   assert.match(importSource, /def desk_dir_name\(source: Path\) -> str:/)
   assert.doesNotMatch(importSource, /desk-YYYYMMDD/)
   assert.doesNotMatch(importSource, /DESK_PREFIX/)
+  assert.match(importSource, /id="canvas-only"/)
+  assert.match(importSource, /只看画布内容/)
+  assert.match(importSource, /#canvas-only:checked ~ main\.deck section\.slide\{overflow:hidden\}/)
+  assert.match(importSource, /notesSlide/)
+  assert.match(importSource, /slide-notes-label/)
+  assert.match(importSource, /data-notes/)
+  assert.match(
+    importSource,
+    /#canvas-only:checked ~ main\.deck aside\.slide-notes\{display:none\}/,
+  )
 
   const exportSource = readFileSync(exporter, 'utf8')
   assert.match(exportSource, /--grades/)
   assert.match(exportSource, /def section_hidden\(/)
   assert.match(exportSource, /source_slide/)
+  assert.match(exportSource, /def page_notes\(/)
+  assert.match(exportSource, /notes_text_frame/)
+  assert.match(exportSource, /slide-notes/)
 })

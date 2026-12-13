@@ -18,13 +18,15 @@ export interface SlidesDeskRuntime {
 const NEW_FROM_DESCRIPTION = [
   'Create a new slides desk from a .pptx deck: one self-contained HTML page per slide at',
   'slides/slide-NNN/slide.html, a source.pptx copy of the input, and a desk.json record of',
-  'the conversion. Returns per-page grades and conversion warnings. Edit those pages, then',
+  'the conversion. Speaker notes are carried into each page as a plain-text notes block.',
+  'Returns per-page grades and conversion warnings. Edit those pages, then',
   'call slidesdesk_export to rebuild an editable deck. The desk is refused when it already',
   'exists unless force is true. Requires Python 3.10+.',
 ].join(' ')
 
 const EXPORT_DESCRIPTION = [
   'Rebuild an editable .pptx from a slides desk\'s HTML pages, in page order.',
+  'The pages\' notes blocks are written back as notes slides.',
   'Pages holding content the markup cannot express (charts, SmartArt, OLE objects) are',
   'refused unless allowLossy is true, which writes a labelled fallback box instead.',
   'Hidden pages stay hidden. The desk\'s source.pptx is not read.',

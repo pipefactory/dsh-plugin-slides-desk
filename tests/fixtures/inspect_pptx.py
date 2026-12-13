@@ -1,13 +1,24 @@
 """Print a JSON summary of a .pptx deck for the E2E tests.
 
 Each entry carries the 1-based slide number, the OOXML hidden flag (null when
-the attribute is absent), and the text runs found on the slide.
+the attribute is absent), the text runs found on the slide, and the notes
+paragraphs (null when the slide has no notes part).
 """
 
 import json
 import sys
 
 from pptx import Presentation
+
+
+def notes_of(slide) -> list[str] | None:
+    """The notes slide's paragraphs, or None when the slide has no notes part."""
+    if not slide.has_notes_slide:
+        return None
+    return [
+        paragraph.text.replace("\v", "\n")
+        for paragraph in slide.notes_slide.notes_text_frame.paragraphs
+    ]
 
 
 def texts_of(slide) -> list[str]:
@@ -33,10 +44,11 @@ def main() -> int:
             "slide": index,
             "show": slide._element.get("show"),
             "texts": texts_of(slide),
+            "notes": notes_of(slide),
         }
         for index, slide in enumerate(prs.slides, start=1)
     ]
-    print(json.dumps(payload, ensure_ascii=False))
+    print(json.dumps(payload))
     return 0
 
 

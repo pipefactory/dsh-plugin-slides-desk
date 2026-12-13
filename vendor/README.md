@@ -10,8 +10,8 @@ with the patches below, are now the source of truth. Do not resync them from
 
 | Vendor path | Origin | Last upstream SHA-256 | Current SHA-256 |
 |---|---|---|---|
-| `slides_to_html/pptx_to_html.py` | retired `slides-to-html` skill | `0fdafea4be97003b5ff74381aa909af8a4f6c631d058278be6073b152d411d34` | `9f21db93eb3062c4ecf5eb7452397b2ce028ba9538a245749bc7ec10348e99d8` |
-| `html_to_slides/html_to_pptx.py` | retired `html-to-slides` skill | `85c07bc702576185223cde03d063fdb99894430f9e4dcbcb62fade9e3b23deeb` | `c3d01d90efaa6634396f7bd4b900591653c6a733902c3f0839d5aee06f4d02cf` |
+| `slides_to_html/pptx_to_html.py` | retired `slides-to-html` skill | `0fdafea4be97003b5ff74381aa909af8a4f6c631d058278be6073b152d411d34` | `b81eeb5e64084a8adfbb906b65ee73108480e4c8103045a7f675c312ea539d69` |
+| `html_to_slides/html_to_pptx.py` | retired `html-to-slides` skill | `85c07bc702576185223cde03d063fdb99894430f9e4dcbcb62fade9e3b23deeb` | `629efa6f057da43cf1f296d7baa90db47a20580fa40adb5f2de3b49051f4ac75` |
 
 The upstream hashes identify the last unpatched copies; the current hashes cover
 the files actually shipped in the package. The originals carry no third-party
@@ -33,6 +33,17 @@ code, and the repository's Apache-2.0 license covers these copies.
    `.pptx`, sanitized), matching the plugin's default. The `desk-YYYYMMDD-`
    form and its `DESK_PREFIX` constant are gone, so a direct script run and a
    tool call name the same deck the same way.
+5. `HTML_CSS` and `build_page()` add the contract's page view switch: a visually
+   hidden checkbox, a fixed label in the top stage band, and a `:checked` rule
+   that sets `overflow:hidden` on the slide canvas. No script; the switch sits
+   outside `<section class="slide">`, so export ignores it. Contract version
+   stays `1` (additive chrome).
+6. Speaker notes: `parse_notes()` reads the notes slide's `body` placeholder and
+   `render_notes()` writes a plain-text `<aside class="slide-notes">` after the
+   section inside `<main class="deck">`, with one `<p>` per notes paragraph and
+   `<br/>` for a soft break. `HTML_CSS` styles the panel, hides it behind the
+   view switch, and hides it in print; a page without notes carries no aside.
+   `write_report()` and the page grades are unchanged.
 
 `html_to_pptx.py`:
 
@@ -48,9 +59,15 @@ code, and the repository's Apache-2.0 license covers these copies.
 4. The module docstring and the "not a deck directory" errors point at this
    package's `docs/html-contract.md` instead of the retired skill's
    `references/html-contract.md`.
+5. The build branch reads each page's `<aside class="slide-notes">` paragraphs
+   and writes them into `slide.notes_slide.notes_text_frame`; `<br/>` becomes a
+   `<a:br/>` soft break. Pages without a notes block get no notes part. The
+   merge (`--base`) path is unchanged and does not read notes.
 
 The merge (`--base`) path is otherwise untouched. The HTML contract version
-stays `1`: the added attribute is additive and older consumers ignore it.
+stays `1`: the added attribute, the chrome-only view switch, and the optional
+notes block are additive and older consumers ignore them; an older exporter
+drops the notes, and a page without the block has none.
 
 ## Maintaining the copies
 
